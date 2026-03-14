@@ -1,0 +1,125 @@
+#!/bin/sh
+
+LED_RED="red:"
+LED_GREEN="green:"
+LED_BLUE="blue:_2"
+
+set_none() {
+    echo none > "/sys/class/leds/$1/trigger" 2>/dev/null
+}
+
+set_on() {
+    echo 1 > "/sys/class/leds/$1/brightness" 2>/dev/null
+}
+
+set_off() {
+    echo 0 > "/sys/class/leds/$1/brightness" 2>/dev/null
+}
+
+off() {
+    set_none "$LED_RED"
+    set_none "$LED_GREEN"
+    set_none "$LED_BLUE"
+
+    set_off "$LED_RED"
+    set_off "$LED_GREEN"
+    set_off "$LED_BLUE"
+}
+
+color() {
+    off
+
+    case "$1" in
+        red) set_on "$LED_RED" ;;
+        green) set_on "$LED_GREEN" ;;
+        blue) set_on "$LED_BLUE" ;;
+        yellow)
+            set_on "$LED_RED"
+            set_on "$LED_GREEN"
+        ;;
+        purple|violet|lilac)
+            set_on "$LED_RED"
+            set_on "$LED_BLUE"
+        ;;
+        cyan)
+            set_on "$LED_GREEN"
+            set_on "$LED_BLUE"
+        ;;
+        white)
+            set_on "$LED_RED"
+            set_on "$LED_GREEN"
+            set_on "$LED_BLUE"
+        ;;
+        off) off ;;
+        *)
+            echo "Unknown color: $1"
+            exit 1
+        ;;
+    esac
+}
+
+blink() {
+    off
+
+    case "$1" in
+        red)
+            echo timer > "/sys/class/leds/$LED_RED/trigger"
+            echo 500 > "/sys/class/leds/$LED_RED/delay_on"
+            echo 500 > "/sys/class/leds/$LED_RED/delay_off"
+        ;;
+        green)
+            echo timer > "/sys/class/leds/$LED_GREEN/trigger"
+            echo 500 > "/sys/class/leds/$LED_GREEN/delay_on"
+            echo 500 > "/sys/class/leds/$LED_GREEN/delay_off"
+        ;;
+        blue)
+            echo timer > "/sys/class/leds/$LED_BLUE/trigger"
+            echo 500 > "/sys/class/leds/$LED_BLUE/delay_on"
+            echo 500 > "/sys/class/leds/$LED_BLUE/delay_off"
+        ;;
+        *)
+            echo "Blink supports only: red, green, blue"
+            exit 1
+        ;;
+    esac
+}
+
+event() {
+    case "$1" in
+        boot) blink blue ;;
+        internet_ok) color "$(uci -q get router-led.main.internet_ok_color || echo green)" ;;
+        internet_fail) color "$(uci -q get router-led.main.internet_fail_color || echo red)" ;;
+        idle) color "$(uci -q get router-led.main.idle_color || echo purple)" ;;
+        error) blink red ;;
+        *)
+            echo "Unknown event: $1"
+            exit 1
+        ;;
+    esac
+}
+
+case "$1" in
+    color)
+        [ -n "$2" ] || { echo "Usage: $0 color <red|green|blue|yellow|purple|cyan|white|off>"; exit 1; }
+        color "$2"
+    ;;
+    blink)
+        [ -n "$2" ] || { echo "Usage: $0 blink <red|green|blue>"; exit 1; }
+        blink "$2"
+    ;;
+    event)
+        [ -n "$2" ] || { echo "Usage: $0 event <boot|internet_ok|internet_fail|idle|error>"; exit 1; }
+        event "$2"
+    ;;
+    off)
+        off
+    ;;
+    *)
+        echo "Usage:"
+        echo "  $0 color <red|green|blue|yellow|purple|cyan|white|off>"
+        echo "  $0 blink <red|green|blue>"
+        echo "  $0 event <boot|internet_ok|internet_fail|idle|error>"
+        echo "  $0 off"
+        exit 1
+    ;;
+esac

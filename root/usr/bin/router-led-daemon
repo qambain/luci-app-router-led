@@ -1,0 +1,31 @@
+#!/bin/sh
+
+LED_BIN="/usr/bin/router-led"
+STATE_FILE="/tmp/router-led.state"
+PING_HOST="$(uci -q get router-led.main.ping_host || echo 1.1.1.1)"
+INTERVAL="$(uci -q get router-led.main.interval || echo 5)"
+BOOT_DELAY="$(uci -q get router-led.main.boot_delay || echo 10)"
+
+set_state() {
+    local new_state="$1"
+    local old_state=""
+
+    [ -f "$STATE_FILE" ] && old_state="$(cat "$STATE_FILE" 2>/dev/null)"
+    [ "$new_state" = "$old_state" ] && return 0
+
+    "$LED_BIN" event "$new_state"
+    echo "$new_state" > "$STATE_FILE"
+}
+
+"$LED_BIN" off
+"$LED_BIN" event boot
+sleep "$BOOT_DELAY"
+
+while true; do
+    if ping -c 1 -W 2 "$PING_HOST" >/dev/null 2>&1; then
+        set_state internet_ok
+    else
+        set_state internet_fail
+    fi
+    sleep "$INTERVAL"
+done

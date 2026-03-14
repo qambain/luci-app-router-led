@@ -1,0 +1,8 @@
+config router-led 'main'
+	option enabled '1'
+	option ping_host '1.1.1.1'
+	option interval '5'
+	option boot_delay '10'
+	option internet_ok_color 'green'
+	option internet_fail_color 'red'
+	option idle_color 'purple'
